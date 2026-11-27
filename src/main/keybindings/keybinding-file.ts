@@ -24,9 +24,10 @@ import {
   writeJsonDocument,
   type JsonObject
 } from './keybinding-file-parser'
+import { orcaHomeDir } from '../orca-home/orca-home-dir'
 
 export function getUserKeybindingsPath(homePath: string): string {
-  return join(homePath, '.orca', 'keybindings.json')
+  return join(orcaHomeDir(homePath), 'keybindings.json')
 }
 
 export function readKeybindingFile(
