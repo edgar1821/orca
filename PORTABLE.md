@@ -142,3 +142,13 @@ Windows de esa PC, así que en cada PC se inicia sesión una vez.
   queda en `%LOCALAPPDATA%\Orca\daemon-host-profiles\`. Es lo que permite pegar una versión nueva
   encima de la carpeta sin el error de "archivo en uso".
 - **Archivos temporales** del sistema (`%TEMP%`).
+
+## Detalles conocidos del actualizador
+
+- Cada 6 horas Orca vuelve a revisar aunque ya tenga una versión descargada: la tarjeta desaparece unos
+  segundos mientras comprueba el zip y vuelve a aparecer.
+- El enlace "notas de la versión" de la tarjeta apunta a stablyai y da error 404; las notas están en
+  los Releases de este fork.
+- "Buscar actualizaciones" con el repo sin ningún Release muestra un error en vez de "al día".
+- Un Release publicado sin `portable-build.json` se ofrecería en cada arranque: publica solo con la
+  Action **Orca Portable**.
