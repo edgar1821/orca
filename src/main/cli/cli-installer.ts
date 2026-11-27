@@ -14,6 +14,7 @@ import {
 } from './appimage/appimage-extracted-root'
 import { isAppImageStableLauncherReady } from './appimage/appimage-stable-launcher'
 import { CliPathRegistration } from './command-paths/cli-path-registration'
+import { isPortableMode } from '../portable/portable-mode'
 import { removeLinuxBareOrcaDispatcher } from './launchers/linux-bare-orca-dispatcher'
 
 export class CliInstaller extends CliPathRegistration {
@@ -32,6 +33,22 @@ export class CliInstaller extends CliPathRegistration {
 
   async getStatus(): Promise<CliInstallStatus> {
     const defaultSpec = this.resolveInstallSpec()
+    if (isPortableMode()) {
+      return {
+        platform: this.platform,
+        commandName: this.commandName,
+        commandPath: null,
+        pathDirectory: null,
+        pathConfigured: false,
+        launcherPath: null,
+        installMethod: null,
+        supported: false,
+        state: 'unsupported',
+        currentTarget: null,
+        unsupportedReason: 'launch_mode_unavailable',
+        detail: 'Portable Orca: the orca command works inside Orca terminals only.'
+      }
+    }
     if (!defaultSpec) {
       return {
         platform: this.platform,

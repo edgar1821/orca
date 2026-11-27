@@ -7,9 +7,15 @@ import type { App } from 'electron'
  */
 export function registerOrcaProtocolClient(
   app: Pick<App, 'isPackaged' | 'isDefaultProtocolClient' | 'setAsDefaultProtocolClient'>,
-  options: { platform: NodeJS.Platform; desktopLaunch: boolean }
+  options: { platform: NodeJS.Platform; desktopLaunch: boolean; portable: boolean }
 ): boolean {
-  if (options.platform !== 'win32' || !app.isPackaged || !options.desktopLaunch) {
+  // Portable copies leave the registry untouched.
+  if (
+    options.platform !== 'win32' ||
+    !app.isPackaged ||
+    !options.desktopLaunch ||
+    options.portable
+  ) {
     return false
   }
   if (app.isDefaultProtocolClient('orca')) {
