@@ -367,7 +367,9 @@ export function GeneralUpdateSettingsSection({
                     ))}
         </p>
       </SearchableSetting>
-      {isWebClientLocation() ? null : <AutomaticUpdatesSetting />}
+      {isWebClientLocation() ? null : (
+        <AutomaticUpdatesSetting enabledWhenUnset={portableTag !== null} />
+      )}
       {isPortableBuild ? null : <UpdateDelaySetting />}
       {channelSwitcherRevealed && !isPortableBuild ? <ReleaseChannelSection /> : null}
       <GeneralRemoteServerUpdates />

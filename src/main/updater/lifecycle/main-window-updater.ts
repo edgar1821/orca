@@ -136,7 +136,11 @@ function buildUpdaterSetupOptions(
     },
     getUpdateDelayDays: () =>
       normalizeUpdateDelayDays(nativeSettings.getSettings().updateDelayDays),
-    getAutomaticUpdates: () => nativeSettings.getSettings().automaticUpdates === true,
+    // Portable builds download fork releases in the background unless the user turned it off.
+    getAutomaticUpdates: () =>
+      isPortableMode()
+        ? nativeSettings.getSettings().automaticUpdates !== false
+        : nativeSettings.getSettings().automaticUpdates === true,
     onBeforeQuitFailure: options?.onBeforeUpdateQuitFailure,
     installMode: options?.updateInstallMode
   }
