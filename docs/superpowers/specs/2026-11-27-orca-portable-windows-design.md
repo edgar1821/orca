@@ -100,11 +100,11 @@ Edgar (cambios propios) ──push──▶ edgar1821/orca (main) ──(próxim
 
 ## 6. Enfoques considerados
 
-| Enfoque | Qué es | Pros | Contras |
-|---|---|---|---|
-| **A. Carpeta + zip** (elegido) | `win-unpacked` + `portable.flag`, comprimido | Arranque rápido; rutas de binarios estables; datos en `.\data\` | Se lleva una carpeta, no un archivo |
-| B. `.exe` único autoextraíble | target `portable` de electron-builder | Un solo archivo | Lento al abrir; rutas cambian por arranque (rompe CLI y hooks); escribe en `%TEMP%` |
-| C. Instalador NSIS en carpeta custom | El build actual | Cero cambios | Escribe en registro/PATH; no es portable |
+| Enfoque                              | Qué es                                       | Pros                                                            | Contras                                                                             |
+| ------------------------------------ | -------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **A. Carpeta + zip** (elegido)       | `win-unpacked` + `portable.flag`, comprimido | Arranque rápido; rutas de binarios estables; datos en `.\data\` | Se lleva una carpeta, no un archivo                                                 |
+| B. `.exe` único autoextraíble        | target `portable` de electron-builder        | Un solo archivo                                                 | Lento al abrir; rutas cambian por arranque (rompe CLI y hooks); escribe en `%TEMP%` |
+| C. Instalador NSIS en carpeta custom | El build actual                              | Cero cambios                                                    | Escribe en registro/PATH; no es portable                                            |
 
 Edgar describió el resultado ("un ejecutable que porto en USB/Drive/HDD"); la elección de A es de
 Claude por las razones de la tabla.
@@ -150,7 +150,7 @@ Ramas: los cambios de Edgar viven en `main` de su fork; upstream entra con `git 
    que los hijos (CLI, daemon, terminales) hereden el mismo perfil.
 3. **Updater**: `updater-service` no arranca en modo portable; el estado que ve la UI es
    "portable/deshabilitado" con el texto de O3.
-3b. **Raíz `.orca`**: localizar cómo se resuelve hoy `homedir()/.orca` y centralizarlo (o reutilizar
+   3b. **Raíz `.orca`**: localizar cómo se resuelve hoy `homedir()/.orca` y centralizarlo (o reutilizar
    un resolver existente) para que en modo portable apunte dentro de `.\data\`. Los procesos hijos
    (CLI, daemon, hooks de agentes) deben resolver la misma raíz (p. ej. vía variable de entorno
    heredada). Si algún consumidor no se puede redirigir sin tocar mucho código, se documenta.

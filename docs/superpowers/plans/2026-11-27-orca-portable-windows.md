@@ -47,10 +47,12 @@ git commit -m "docs: design and plan for Windows portable Orca"
 ### Task 1: Detección del modo portable
 
 **Files:**
+
 - Create: `src/main/portable/portable-mode.ts`
 - Test: `src/main/portable/portable-mode.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `export const PORTABLE_FLAG_FILE = 'portable.flag'`
   - `export type PortableLayout = { rootDir: string; dataDir: string; orcaHomeDir: string }`
@@ -65,12 +67,18 @@ const exe = 'C:\\Users\\Édgar\\Mis Programas\\Orca Ñ\\Orca.exe'
 const flag = 'C:\\Users\\Édgar\\Mis Programas\\Orca Ñ\\portable.flag'
 
 it('lays out data next to Orca.exe when the flag exists', () => {
-  expect(resolvePortableLayout({ platform: 'win32', isPackaged: true, execPath: exe, fileExists: (p) => p === flag }))
-    .toEqual({
-      rootDir: 'C:\\Users\\Édgar\\Mis Programas\\Orca Ñ',
-      dataDir: 'C:\\Users\\Édgar\\Mis Programas\\Orca Ñ\\data',
-      orcaHomeDir: 'C:\\Users\\Édgar\\Mis Programas\\Orca Ñ\\data\\orca-home'
+  expect(
+    resolvePortableLayout({
+      platform: 'win32',
+      isPackaged: true,
+      execPath: exe,
+      fileExists: (p) => p === flag
     })
+  ).toEqual({
+    rootDir: 'C:\\Users\\Édgar\\Mis Programas\\Orca Ñ',
+    dataDir: 'C:\\Users\\Édgar\\Mis Programas\\Orca Ñ\\data',
+    orcaHomeDir: 'C:\\Users\\Édgar\\Mis Programas\\Orca Ñ\\data\\orca-home'
+  })
 })
 
 it.each([
@@ -92,10 +100,12 @@ it.each([
 ### Task 2: userData en `.\data\`
 
 **Files:**
+
 - Modify: `src/main/startup/windows-startup/windows-app-data-path.ts:34-54`
 - Test: `src/main/startup/windows-startup/windows-app-data-path.test.ts` (crear si no existe; si existe, agregar casos)
 
 **Interfaces:**
+
 - Consumes: `PortableLayout`, `getPortableLayout()` (Task 1)
 - Produces: `ensureWindowsAppDataPath(host, env?, platform?, portable: PortableLayout | null = getPortableLayout()): void` — los llamadores actuales (`main-process-preflight.ts:128` y los dos `startup/uninstall/*-preflight.ts`) no cambian.
 
@@ -112,6 +122,7 @@ it.each([
 ### Task 3: Raíz `.orca` única y redirigible
 
 **Files:**
+
 - Create: `src/main/orca-home/orca-home-dir.ts`
 - Test: `src/main/orca-home/orca-home-dir.test.ts`
 - Modify: `src/main/startup/configure-process.ts:243-257` (`configureOrcaUserDataPathEnv`)
@@ -120,6 +131,7 @@ it.each([
 - **No tocar:** `bots/bot-home.ts` (ya usa `<userData>/bots` para un userData no estándar), `uninstall/*`, `managed-server/install/orcad-remote-context.ts`, `codex/hooks/installation/codex-wsl-hook-install-plan.ts`, `orcad/host-runtime/orcad-app-paths.ts` (son homes remotos/WSL/Linux), y todo `.orca` relativo a un repo/carpeta (`workspace-hooks`, `plugins`, `mcp-servers`, `src/cli`).
 
 **Interfaces:**
+
 - Consumes: `getPortableLayout()` (Task 1)
 - Produces:
   - `export const ORCA_HOME_DIR_ENV = 'ORCA_HOME_DIR'`
@@ -144,7 +156,11 @@ it('drops a root inherited from a portable Orca when this one is not portable', 
 })
 it('exports the portable root for child processes', () => {
   const env: NodeJS.ProcessEnv = {}
-  applyOrcaHomeDirEnv(env, { rootDir: 'D:\\O', dataDir: 'D:\\O\\data', orcaHomeDir: 'D:\\O\\data\\orca-home' })
+  applyOrcaHomeDirEnv(env, {
+    rootDir: 'D:\\O',
+    dataDir: 'D:\\O\\data',
+    orcaHomeDir: 'D:\\O\\data\\orca-home'
+  })
   expect(env.ORCA_HOME_DIR).toBe('D:\\O\\data\\orca-home')
 })
 ```
@@ -160,11 +176,13 @@ it('exports the portable root for child processes', () => {
 ### Task 4: Updater apagado en modo portable
 
 **Files:**
+
 - Create: `src/main/updater/updatable-build.ts`
 - Modify: cada guarda `app.isPackaged` del updater que decide chequear/descargar/avisar: `lifecycle/updater-setup.ts:173`, `lifecycle/updater-menu-checks.ts:22`, `lifecycle/updater-scheduling.ts:78`, `lifecycle/updater-remote-status.ts:20`, `lifecycle/updater-download-install.ts:174`, `nudges/updater-nudge.ts:8`, `releases/updater-build-selection.ts:93`, y el `isPackaged` que recibe `releases/updater-emergency-policy.ts:67`.
 - Modify: el panel del renderer que muestra el estado de actualización (encontrarlo con `rg -l "checkForUpdates" src/renderer/src`), y el IPC existente que ya le pasa la versión de la app al renderer, para exponer `portable: boolean`.
 
 **Interfaces:**
+
 - Consumes: `isPortableMode()` (Task 1)
 - Produces: `export function isUpdatableBuild(): boolean` → `app.isPackaged && !isPortableMode()`
 
@@ -178,10 +196,12 @@ it('exports the portable root for child processes', () => {
 ### Task 5: Sin registro ni PATH
 
 **Files:**
+
 - Modify: `src/main/startup/open-routing/orca-protocol-registration.ts:8-14` y su llamada en `src/main/index.ts:203-206`
 - Modify: `src/main/cli/cli-installer.ts:33` (`getStatus`)
 
 **Interfaces:**
+
 - Consumes: `isPortableMode()` (Task 1)
 - Produces: `registerOrcaProtocolClient(app, options: { platform; desktopLaunch; portable: boolean })` — devuelve `false` sin tocar el registro si `portable`.
 
@@ -195,12 +215,14 @@ it('exports the portable root for child processes', () => {
 ### Task 6: Build portable, `portable:update` y `PORTABLE.md`
 
 **Files:**
+
 - Create: `config/scripts/desktop-distribution/windows/build-win-portable.mjs`
 - Create: `config/scripts/desktop-distribution/windows/portable-update.mjs`
 - Modify: `package.json` (scripts)
 - Create: `PORTABLE.md`
 
 **Interfaces:**
+
 - Produces: `pnpm build:win:portable`, `pnpm portable:update`.
 
 - [ ] **Step 1:** `package.json`:
@@ -217,10 +239,12 @@ it('exports the portable root for child processes', () => {
 ### Task 6b: GitHub Action que publica el zip como Release
 
 **Files:**
+
 - Create: `.github/workflows/portable-win-release.yml`
 - Modify: `PORTABLE.md` (sección "Descargar desde GitHub" y "Crear el token")
 
 **Interfaces:**
+
 - Consumes: `pnpm build:win:portable` (Task 6), zip en `dist/Orca-Portable-<version>-win-x64.zip`.
 - Produces: Release `portable-<version>-<run_number>` en `edgar1821/orca` con el zip adjunto.
 
