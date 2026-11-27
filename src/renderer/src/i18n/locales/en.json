@@ -1538,6 +1538,7 @@
         "title": "Tabs"
       },
       "about": {
+        "portableBuild": "Portable build — updates by rebuilding",
         "title": "About",
         "version": "Orca {{version}}"
       },

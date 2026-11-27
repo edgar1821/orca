@@ -9,6 +9,8 @@ import type { ReleaseChannel } from '../../../shared/updater/release-channel'
 export type UpdaterApi = {
   getVersion: () => Promise<string>
   getStatus: () => Promise<UpdateStatus>
+  /** Desktop-only; portable builds never run the app updater. */
+  isPortable?: () => Promise<boolean>
   check: (options?: UpdateCheckOptions) => Promise<void>
   download: () => Promise<void>
   quitAndInstall: () => Promise<void>

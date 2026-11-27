@@ -7,6 +7,7 @@ import type { PreloadApi } from '../../api-types'
 export const updaterApi = {
   getStatus: () => ipcRenderer.invoke('updater:getStatus'),
   getVersion: () => ipcRenderer.invoke('updater:getVersion'),
+  isPortable: () => ipcRenderer.invoke('updater:isPortable'),
   check: (options) => ipcRenderer.invoke('updater:check', options),
   download: () => ipcRenderer.invoke('updater:download'),
   dismissNudge: () => ipcRenderer.invoke('updater:dismissNudge'),

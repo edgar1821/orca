@@ -44,6 +44,7 @@ export function GeneralUpdateSettingsSection({
   }
 
   const [appVersion, setAppVersion] = useState<string | null>(null)
+  const [isPortableBuild, setIsPortableBuild] = useState(false)
   const installTarget = useAppStore((s) => s.retainedUpdateTarget)
   const [failedRestartTarget, setFailedRestartTarget] = useState<typeof installTarget>(null)
   const showManualRestart =
@@ -66,6 +67,11 @@ export function GeneralUpdateSettingsSection({
     void window.api.updater.getVersion().then((version) => {
       if (!cancelled) {
         setAppVersion(version)
+      }
+    })
+    void window.api.updater.isPortable?.().then((portable) => {
+      if (!cancelled) {
+        setIsPortableBuild(portable)
       }
     })
     return () => {
@@ -116,7 +122,13 @@ export function GeneralUpdateSettingsSection({
               version: appVersion ?? '…'
             })}
           </span>
+          {isPortableBuild ? (
+            <span className="text-sm text-muted-foreground">
+              {t('settings.general.about.portableBuild', 'Portable build — updates by rebuilding')}
+            </span>
+          ) : null}
           <Button
+            hidden={isPortableBuild}
             variant="outline"
             size="sm"
             // Modifier clicks are one-off update actions, not saved toggles.

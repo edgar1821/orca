@@ -1084,6 +1084,7 @@
         "title": "Pestañas"
       },
       "about": {
+        "portableBuild": "Versión portable — se actualiza recompilando",
         "title": "Acerca de",
         "version": "Orca {{version}}"
       },
