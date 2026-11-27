@@ -155,7 +155,9 @@ export function setupAutoUpdater(
     portable = created
     created?.start({
       getMainWindow: opts?.getMainWindow ?? (() => mainWindow),
-      getAutomaticUpdates: opts?.getAutomaticUpdates ?? (() => true)
+      getAutomaticUpdates: opts?.getAutomaticUpdates ?? (() => true),
+      // Same pre-restart checkpoint (store flush, auth state) the stock updater runs.
+      onBeforeQuit: opts?.onBeforeQuit
     })
   })
 }

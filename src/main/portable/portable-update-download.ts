@@ -28,6 +28,8 @@ export async function downloadPortableUpdate(
     headers: { 'User-Agent': 'orca-portable-updater' }
   })
   if (!response.ok || !response.body) {
+    // Unread undici bodies can crash the process.
+    await response.body?.cancel()
     throw new Error(`The update download failed (HTTP ${response.status}).`)
   }
   const total = Number(response.headers.get('content-length')) || offer.assetSize

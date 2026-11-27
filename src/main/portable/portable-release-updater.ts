@@ -15,6 +15,8 @@ import {
 
 const FIRST_CHECK_DELAY_MS = 60_000
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
+// Still running this long after app.quit() means a guard or the user cancelled the quit.
+const QUIT_CANCELLED_AFTER_MS = 60_000
 const GITHUB_HEADERS = {
   Accept: 'application/vnd.github+json',
   'User-Agent': 'orca-portable-updater'
@@ -23,6 +25,7 @@ const GITHUB_HEADERS = {
 type StartOptions = {
   getMainWindow: () => BrowserWindow | null
   getAutomaticUpdates: () => boolean
+  onBeforeQuit?: () => void | Promise<void>
 }
 
 /** Updates a portable build from its own repository's GitHub releases instead of stablyai's feed. */
@@ -81,33 +84,48 @@ export class PortableReleaseUpdater {
     this.timer.unref()
   }
 
+  private sendToWindow(channel: string, payload?: unknown): void {
+    const win = this.options?.getMainWindow()
+    if (!win || win.isDestroyed() || win.webContents.isDestroyed()) {
+      return
+    }
+    win.webContents.send(channel, payload)
+  }
+
   private send(status: UpdateStatus): void {
     if (JSON.stringify(status) === JSON.stringify(this.status)) {
       return
     }
     this.status = status
-    const win = this.options?.getMainWindow()
-    if (!win || win.isDestroyed() || win.webContents.isDestroyed()) {
-      return
-    }
-    win.webContents.send('updater:status', status)
+    this.sendToWindow('updater:status', status)
   }
 
   private async reportLastInstallError(): Promise<void> {
     const errorPath = join(this.updatesDir, PORTABLE_INSTALL_ERROR_FILE)
+    let message: string
     try {
-      const message = (await readFile(errorPath, 'utf8')).trim()
-      await rm(errorPath, { force: true })
-      this.send({ state: 'error', message, failurePhase: 'install' })
+      message = (await readFile(errorPath, 'utf8')).trim()
     } catch {
-      // No error file: the last install, if any, succeeded.
+      return
     }
+    await rm(errorPath, { force: true })
+    // The script keeps the zip on failure, so its name says which release did not install.
+    const entries = await readdir(this.updatesDir).catch((): string[] => [])
+    const zip = entries.find((name) => name.startsWith('portable-') && name.endsWith('.zip'))
+    this.send({
+      state: 'error',
+      message,
+      failurePhase: 'install',
+      ...(zip ? { version: zip.slice(0, -'.zip'.length) } : {})
+    })
   }
 
   private async fetchJson(path: string): Promise<unknown> {
     const url = `https://api.github.com/repos/${this.installed.repository}${path}`
     const response = await getMainHttpClient().fetch(url, { headers: GITHUB_HEADERS })
     if (!response.ok) {
+      // Unread undici bodies can crash the process.
+      await response.body?.cancel()
       throw new Error(`GitHub answered HTTP ${response.status}.`)
     }
     return await response.json()
@@ -155,7 +173,7 @@ export class PortableReleaseUpdater {
       this.send({ state: 'not-available', userInitiated })
       return
     }
-    if ((await sha256OfFile(this.zipPathFor(offer))) === offer.sha256) {
+    if (await this.isDownloaded(offer)) {
       this.sendDownloaded(offer)
       return
     }
@@ -172,9 +190,13 @@ export class PortableReleaseUpdater {
     }
   }
 
+  private async isDownloaded(offer: PortableReleaseOffer): Promise<boolean> {
+    return (await sha256OfFile(this.zipPathFor(offer))) === offer.sha256
+  }
+
   private async removeStaleDownloads(offer: PortableReleaseOffer | null): Promise<void> {
     const keep = offer ? `${offer.tag}.zip` : null
-    const entries = await readdir(this.updatesDir).catch(() => [])
+    const entries = await readdir(this.updatesDir).catch((): string[] => [])
     await Promise.all(
       entries
         .filter((name) => name !== keep && (name.endsWith('.zip') || name.endsWith('.partial')))
@@ -191,13 +213,21 @@ export class PortableReleaseUpdater {
     })
   }
 
+  /** Also the "Retry" action of a failed download or install: reuses a verified zip when present. */
   download(): void {
     const offer = this.offer
-    if (!offer || this.busy || this.status.state !== 'available') {
+    const state = this.status.state
+    if (!offer || this.busy || (state !== 'available' && state !== 'error')) {
       return
     }
     this.busy = true
-    void this.runDownload(offer).finally(() => {
+    void (async () => {
+      if (await this.isDownloaded(offer)) {
+        this.sendDownloaded(offer)
+      } else {
+        await this.runDownload(offer)
+      }
+    })().finally(() => {
       this.busy = false
     })
   }
@@ -233,28 +263,49 @@ export class PortableReleaseUpdater {
 
   quitAndInstall(): void {
     const offer = this.offer
-    if (!offer || this.status.state !== 'downloaded' || this.quittingForUpdate) {
+    if (!offer || this.status.state !== 'downloaded' || this.quittingForUpdate || this.busy) {
+      // The renderer already armed its restart; tell it the restart is not happening.
+      this.sendToWindow('updater:quitAndInstallAborted')
       return
     }
     this.quittingForUpdate = true
     this.send({ ...this.status, installing: true })
-    void launchPortableInstall({
-      mainPid: process.pid,
-      rootDir: this.layout.rootDir,
-      dataDir: this.layout.dataDir,
-      zipPath: this.zipPathFor(offer),
-      exePath: process.execPath
-    }).then(
-      () => app.quit(),
-      (error: unknown) => {
-        this.quittingForUpdate = false
-        this.send({
-          state: 'error',
-          failurePhase: 'install',
-          version: offer.tag,
-          message: error instanceof Error ? error.message : String(error)
-        })
-      }
-    )
+    void this.runQuitAndInstall(offer)
+  }
+
+  private async runQuitAndInstall(offer: PortableReleaseOffer): Promise<void> {
+    try {
+      await this.options?.onBeforeQuit?.()
+    } catch (error) {
+      console.warn('[portable-updater] pre-quit step failed; installing anyway:', error)
+    }
+    let installer: Awaited<ReturnType<typeof launchPortableInstall>>
+    try {
+      installer = await launchPortableInstall({
+        mainPid: process.pid,
+        rootDir: this.layout.rootDir,
+        dataDir: this.layout.dataDir,
+        zipPath: this.zipPathFor(offer),
+        exePath: process.execPath
+      })
+    } catch (error) {
+      this.quittingForUpdate = false
+      this.sendToWindow('updater:quitAndInstallAborted')
+      this.send({
+        state: 'error',
+        failurePhase: 'install',
+        version: offer.tag,
+        message: error instanceof Error ? error.message : String(error)
+      })
+      return
+    }
+    app.quit()
+    // A cancelled quit must not leave the script armed for some later, unrelated quit.
+    setTimeout(() => {
+      installer.kill()
+      this.quittingForUpdate = false
+      this.sendToWindow('updater:quitAndInstallAborted')
+      this.sendDownloaded(offer)
+    }, QUIT_CANCELLED_AFTER_MS).unref()
   }
 }

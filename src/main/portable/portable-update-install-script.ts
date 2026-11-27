@@ -1,6 +1,9 @@
 import { once } from 'node:events'
 import { win32 } from 'node:path'
-import { spawnDetachedWithoutInheritance } from '@orca/process-host/isolated-detached-spawn'
+import {
+  spawnDetachedWithoutInheritance,
+  type DetachedChild
+} from '@orca/process-host/isolated-detached-spawn'
 import { windowsPowerShellPath } from '@orca/process-host/windows-system-binary'
 
 export type PortableInstallPlan = {
@@ -13,8 +16,9 @@ export type PortableInstallPlan = {
 
 export const PORTABLE_INSTALL_ERROR_FILE = 'last-install-error.txt'
 
+// PowerShell also ends single-quoted strings at U+2018–U+201B, so those double like ASCII '.
 function literal(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`
+  return `'${value.replace(/['‘’‚‛]/g, '$&$&')}'`
 }
 
 /**
@@ -28,13 +32,13 @@ export function buildPortableInstallScript(plan: PortableInstallPlan): string {
   const exe = literal(plan.exePath)
   const errorFile = literal(win32.join(updatesDir, PORTABLE_INSTALL_ERROR_FILE))
   const rootPrefix = literal(`${plan.rootDir}\\`)
-  const statements = [
-    "$ErrorActionPreference = 'Stop'",
-    `function Fail($message) { Set-Content -LiteralPath ${errorFile} -Value $message -Encoding UTF8; Start-Process -FilePath ${exe}; exit 1 }`,
+  // data\ is never replaced, so tools running from it do not block the copy.
+  const dataPrefix = literal(`${plan.dataDir}\\`)
+  const body = [
     // Still running after 10 min means the quit was cancelled: leave everything as it is.
     `try { Wait-Process -Id ${plan.mainPid} -Timeout 600 -ErrorAction Stop } catch { if (Get-Process -Id ${plan.mainPid} -ErrorAction SilentlyContinue) { exit 0 } }`,
     '$busy = @()',
-    `for ($i = 0; $i -lt 60; $i++) { $busy = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith(${rootPrefix}, [System.StringComparison]::OrdinalIgnoreCase) }); if ($busy.Count -eq 0) { break }; Start-Sleep -Seconds 2 }`,
+    `for ($i = 0; $i -lt 60; $i++) { $busy = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith(${rootPrefix}, [System.StringComparison]::OrdinalIgnoreCase) -and -not $_.ExecutablePath.StartsWith(${dataPrefix}, [System.StringComparison]::OrdinalIgnoreCase) }); if ($busy.Count -eq 0) { break }; Start-Sleep -Seconds 2 }`,
     "if ($busy.Count -gt 0) { Fail ('Close these programs and try again: ' + (($busy | Select-Object -ExpandProperty Name -Unique) -join ', ')) }",
     `if (Test-Path -LiteralPath ${literal(staging)}) { Remove-Item -LiteralPath ${literal(staging)} -Recurse -Force }`,
     `New-Item -ItemType Directory -Path ${literal(staging)} -Force | Out-Null`,
@@ -42,15 +46,20 @@ export function buildPortableInstallScript(plan: PortableInstallPlan): string {
     "if ($LASTEXITCODE -ne 0) { Fail 'Could not extract the update.' }",
     `robocopy ${literal(win32.join(staging, 'Orca-Portable'))} ${root} /E /R:3 /W:2 /NFL /NDL /NJH /NJS | Out-Null`,
     "if ($LASTEXITCODE -ge 8) { Fail ('Could not copy the update (robocopy ' + $LASTEXITCODE + ').') }",
-    `Remove-Item -LiteralPath ${literal(staging)} -Recurse -Force`,
-    `Remove-Item -LiteralPath ${literal(plan.zipPath)} -Force`,
+    // The app is already replaced: cleanup failures (e.g. a file still being scanned) must not stop the relaunch.
+    `Remove-Item -LiteralPath ${literal(staging)} -Recurse -Force -ErrorAction SilentlyContinue`,
+    `Remove-Item -LiteralPath ${literal(plan.zipPath)} -Force -ErrorAction SilentlyContinue`,
     `Start-Process -FilePath ${exe}`
   ]
-  return statements.join('; ')
+  return [
+    "$ErrorActionPreference = 'Stop'",
+    `function Fail($message) { Set-Content -LiteralPath ${errorFile} -Value $message -Encoding UTF8; Start-Process -FilePath ${exe}; exit 1 }`,
+    `try { ${body.join('; ')} } catch { Fail $_.Exception.Message }`
+  ].join('; ')
 }
 
-/** Resolves once PowerShell has started; the script then waits for this process to exit. */
-export async function launchPortableInstall(plan: PortableInstallPlan): Promise<void> {
+/** Resolves with the started PowerShell, which waits for this process to exit; kill it to disarm. */
+export async function launchPortableInstall(plan: PortableInstallPlan): Promise<DetachedChild> {
   const child = spawnDetachedWithoutInheritance({
     program: windowsPowerShellPath(),
     args: [
@@ -65,4 +74,5 @@ export async function launchPortableInstall(plan: PortableInstallPlan): Promise<
   })
   child.unref()
   await once(child, 'spawn')
+  return child
 }

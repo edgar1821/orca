@@ -169,7 +169,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh release create "$PORTABLE_BUILD_TAG" dist/Orca-Portable-*-win-x64.zip \
+          # PCs only follow releases/latest, which skips prereleases: builds off main never reach them.
+          prerelease=()
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then prerelease=(--prerelease); fi
+          gh release create "$PORTABLE_BUILD_TAG" dist/Orca-Portable-*-win-x64.zip "${prerelease[@]}" \
             --target "$PORTABLE_BUILD_COMMIT" \
             --title "Orca Portable ${PORTABLE_VERSION} (build ${PORTABLE_BUILD_NUMBER})" \
             --notes "Upstream: ${UPSTREAM_SHA:-sin sincronizar}. Fork: ${PORTABLE_BUILD_COMMIT}."

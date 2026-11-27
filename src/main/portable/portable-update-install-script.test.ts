@@ -36,4 +36,30 @@ describe('buildPortableInstallScript', () => {
   it('relaunches Orca', () => {
     expect(script).toContain("Start-Process -FilePath 'C:\\Herra mientas\\O''rca\\Orca.exe'")
   })
+
+  it('escapes typographic quotes PowerShell treats as single quotes', () => {
+    const typographic = buildPortableInstallScript({
+      mainPid: 1,
+      rootDir: 'C:\\Edgar\u2019s Tools\\Orca',
+      dataDir: 'C:\\Edgar\u2019s Tools\\Orca\\data',
+      zipPath: 'C:\\Edgar\u2019s Tools\\Orca\\data\\updates\\u.zip',
+      exePath: 'C:\\Edgar\u2019s Tools\\Orca\\Orca.exe'
+    })
+    expect(typographic).toContain(
+      "Start-Process -FilePath 'C:\\Edgar\u2019\u2019s Tools\\Orca\\Orca.exe'"
+    )
+    expect(typographic).not.toMatch(/[^\u2019]\u2019[^\u2019]/)
+  })
+
+  it('reopens Orca even when a step after the copy fails', () => {
+    expect(script).toMatch(/try \{[\s\S]*\} catch \{ Fail \$_\.Exception\.Message \}/)
+    const afterCopy = script.slice(script.indexOf('robocopy'))
+    for (const removal of afterCopy.match(/Remove-Item[^;]*/g) ?? []) {
+      expect(removal).toContain('-ErrorAction SilentlyContinue')
+    }
+  })
+
+  it('ignores programs running from data, which the install never replaces', () => {
+    expect(script).toContain("StartsWith('C:\\Herra mientas\\O''rca\\data\\'")
+  })
 })
