@@ -1,0 +1,121 @@
+name: Orca Portable
+
+on:
+  workflow_dispatch:
+    inputs:
+      sync_upstream:
+        description: Traer los cambios de stablyai/orca antes de compilar
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: portable-win-release
+  cancel-in-progress: false
+
+jobs:
+  portable:
+    if: github.repository != 'stablyai/orca'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          # GITHUB_TOKEN cannot push upstream's .github/workflows changes; this PAT can.
+          token: ${{ secrets.PORTABLE_PUSH_TOKEN || github.token }}
+
+      - name: Merge stablyai/orca
+        if: inputs.sync_upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add upstream https://github.com/stablyai/orca.git
+          git fetch upstream main
+          if ! git merge upstream/main --no-edit; then
+            echo "::error::Conflictos con stablyai: resuélvelos en tu PC con pnpm portable:update."
+            exit 1
+          fi
+          echo "UPSTREAM_SHA=$(git rev-parse upstream/main)" >> "$GITHUB_ENV"
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          check-latest: true
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+
+      - name: Resolve electron-builder download versions
+        id: eb-versions
+        shell: bash
+        run: node -p "const d = require('./package.json').devDependencies; 'versions=electron' + d.electron + '-builder' + d['electron-builder']" >> "$GITHUB_OUTPUT"
+
+      - name: Cache electron-builder downloads
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: electron-builder-win-${{ steps.eb-versions.outputs.versions }}
+          restore-keys: |
+            electron-builder-win-
+
+      - name: Install dependencies
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile
+
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Build portable zip
+        run: pnpm build:win:portable
+
+      # Only after a successful build; the release tag needs the commit on GitHub.
+      - name: Push the merge to main
+        if: inputs.sync_upstream
+        shell: bash
+        run: git push origin HEAD:main
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          tag="portable-${version}-${{ github.run_number }}"
+          gh release create "$tag" dist/Orca-Portable-*-win-x64.zip \
+            --target "$(git rev-parse HEAD)" \
+            --title "Orca Portable ${version}" \
+            --notes "Upstream: ${UPSTREAM_SHA:-sin sincronizar}. Fork: $(git rev-parse HEAD)."
+
+      # Upstream's workflows fail here without stablyai's secrets; keep the files, switch them off.
+      - name: Disable upstream workflows
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh workflow list --all --json path,state --jq '.[] | select(.state == "active") | .path' |
+            while read -r path; do
+              if [[ "$path" != ".github/workflows/portable-win-release.yml" ]]; then
+                gh workflow disable "$(basename "$path")" || echo "::warning::could not disable $path"
+              fi
+            done
