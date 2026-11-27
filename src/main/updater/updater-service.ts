@@ -14,16 +14,25 @@ import type { ReleaseBuildListOptions } from './releases/updater-release-build-c
 import { UpdaterSetup, type UpdaterSetupOptions } from './lifecycle/updater-setup'
 import type { UpdateInstallMode } from './lifecycle/updater-state'
 import { setDesktopReportUpdateStatus } from '../orca-profiles/cloud-auth/desktop-client-report'
+import { getPortableLayout, isPortableMode } from '../portable/portable-mode'
+import { PortableReleaseUpdater } from '../portable/portable-release-updater'
 
 const updater = new UpdaterSetup()
-setDesktopReportUpdateStatus(() => updater.getUpdateStatus())
+// Portable builds with a release manifest update from their fork's releases instead of stablyai's feed.
+let portable: PortableReleaseUpdater | null = null
+let portableSetupStarted = false
+setDesktopReportUpdateStatus(() => getUpdateStatus())
+
+export function getPortableBuildTag(): string | null {
+  return portable?.getInstalledTag() ?? null
+}
 
 export function resolveUpdateInstallMode(isServeMode: boolean): UpdateInstallMode {
   return updater.resolveUpdateInstallMode(isServeMode)
 }
 
 export function getUpdateStatus(): UpdateStatus {
-  return updater.getUpdateStatus()
+  return portable ? portable.getStatus() : updater.getUpdateStatus()
 }
 
 export function getRemoteServerUpdateSupport(): RemoteServerUpdateSupport {
@@ -50,10 +59,18 @@ export function installRemoteServerUpdate(runtimeId: string): RemoteServerUpdate
 }
 
 export function checkForUpdates(): void {
+  if (portable) {
+    portable.check(false)
+    return
+  }
   updater.checkForUpdates()
 }
 
 export function checkForUpdatesFromMenu(options?: UpdateCheckOptions): void {
+  if (portable) {
+    portable.check(true)
+    return
+  }
   updater.checkForUpdatesFromMenu(options)
 }
 
@@ -64,10 +81,18 @@ export function applyAutomaticUpdatesSetting(enabled: boolean | undefined): void
 }
 
 export function downloadUpdate(): void {
+  if (portable) {
+    portable.download()
+    return
+  }
   updater.downloadUpdate()
 }
 
 export function quitAndInstall(): void {
+  if (portable) {
+    portable.quitAndInstall()
+    return
+  }
   updater.quitAndInstall()
 }
 
@@ -76,7 +101,7 @@ export function snoozeRequiredUpdate(): Promise<void> {
 }
 
 export function isQuittingForUpdate(): boolean {
-  return updater.isQuittingForUpdate()
+  return portable?.isQuittingForUpdate() ?? updater.isQuittingForUpdate()
 }
 
 export function isNativeUpdateInstallUnderWay(): boolean {
@@ -103,10 +128,16 @@ export async function listAvailableReleaseBuilds(
 }
 
 export function dismissNudge(): void {
-  updater.dismissNudge()
+  if (!portable) {
+    updater.dismissNudge()
+  }
 }
 
 export function dismissAvailableUpdate(): void {
+  if (portable) {
+    portable.dismissAvailableUpdate()
+    return
+  }
   updater.dismissAvailableUpdate()
 }
 
@@ -115,4 +146,16 @@ export function setupAutoUpdater(
   opts?: UpdaterSetupOptions
 ): void {
   updater.setupAutoUpdater(mainWindow, opts)
+  const layout = getPortableLayout()
+  if (!isPortableMode() || !layout || portableSetupStarted) {
+    return
+  }
+  portableSetupStarted = true
+  void PortableReleaseUpdater.create(layout).then((created) => {
+    portable = created
+    created?.start({
+      getMainWindow: opts?.getMainWindow ?? (() => mainWindow),
+      getAutomaticUpdates: opts?.getAutomaticUpdates ?? (() => true)
+    })
+  })
 }

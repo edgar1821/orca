@@ -26,6 +26,7 @@ import {
   dismissNudge,
   downloadUpdate,
   getLinuxPackageInstallInstructions,
+  getPortableBuildTag,
   getUpdateStatus,
   listAvailableReleaseBuilds,
   quitAndInstall,
@@ -218,6 +219,7 @@ export function registerUpdaterHandlers(): void {
   ipcMain.removeHandler('updater:getStatus')
   ipcMain.removeHandler('updater:getVersion')
   ipcMain.removeHandler('updater:isPortable')
+  ipcMain.removeHandler('updater:getPortableBuild')
   ipcMain.removeHandler('updater:check')
   ipcMain.removeHandler('updater:download')
   ipcMain.removeHandler('updater:quitAndInstall')
@@ -231,6 +233,10 @@ export function registerUpdaterHandlers(): void {
   ipcMain.handle('updater:getStatus', () => getUpdateStatus())
   ipcMain.handle('updater:getVersion', () => app.getVersion())
   ipcMain.handle('updater:isPortable', () => isPortableMode())
+  ipcMain.handle('updater:getPortableBuild', () => {
+    const tag = getPortableBuildTag()
+    return tag ? { tag } : null
+  })
   ipcMain.handle('updater:check', (_event, options?: UpdateCheckOptions) => {
     ensureAutoUpdaterConfigured()
     return checkForUpdatesFromMenu(options)

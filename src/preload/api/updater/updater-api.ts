@@ -11,6 +11,8 @@ export type UpdaterApi = {
   getStatus: () => Promise<UpdateStatus>
   /** Desktop-only; portable builds never run the app updater. */
   isPortable?: () => Promise<boolean>
+  /** Desktop-only; the fork release a self-updating portable build came from, or null. */
+  getPortableBuild?: () => Promise<{ tag: string } | null>
   check: (options?: UpdateCheckOptions) => Promise<void>
   download: () => Promise<void>
   quitAndInstall: () => Promise<void>
