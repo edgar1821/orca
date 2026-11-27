@@ -76,13 +76,19 @@ Siempre desde el disco local de la PC. La USB o Google Drive sirven para llevar 
 Orca desde ahí: Orca mantiene bases SQLite abiertas, y sacar la USB o que Drive sincronice mientras
 están abiertas puede dañarlas.
 
+**La ruta de la carpeta debe ser simple**: solo letras sin acento, números, `-`, `_` y `.`, sin espacios
+(por ejemplo `C:\Orca` o `D:\Herramientas\Orca-Portable`). Con espacios o acentos (`Mis Programas`,
+`Édgar`), algunos hooks de agentes (la barra de estado de Claude Code, el estado de los agentes)
+buscan sus scripts en `%USERPROFILE%\.orca` y dejan de funcionar en silencio.
+
 Cada PC tiene su propio perfil: las sesiones y contraseñas guardadas quedan cifradas para el usuario de
 Windows de esa PC, así que en cada PC se inicia sesión una vez.
 
 ## Lo que todavía se escribe fuera de la carpeta
 
 - **Hooks de agentes**: Orca agrega sus hooks a la configuración de Claude Code, Codex y otros agentes
-  (`~/.claude`, `~/.codex`, …). Esos hooks apuntan a scripts dentro de `.\data\orca-home\`.
+  (`~/.claude`, `~/.codex`, …). Con una ruta simple, esos hooks apuntan a scripts dentro de
+  `.\data\orca-home\`.
 - **Daemon de terminales**: para que las terminales sigan vivas al cerrar Orca, una copia del runtime
   queda en `%LOCALAPPDATA%\Orca\daemon-host-profiles\`. Es lo que permite pegar una versión nueva
   encima de la carpeta sin el error de "archivo en uso".

@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { applyOrcaHomeDirEnv, orcaHomeDir } from './orca-home-dir'
@@ -15,7 +16,14 @@ afterEach(() => {
 describe('orcaHomeDir', () => {
   it('prefers the inherited portable root over the home folder', () => {
     process.env.ORCA_HOME_DIR = 'D:\\Orca\\data\\orca-home'
-    expect(orcaHomeDir('C:\\Users\\e')).toBe('D:\\Orca\\data\\orca-home')
+    expect(orcaHomeDir()).toBe('D:\\Orca\\data\\orca-home')
+    expect(orcaHomeDir(homedir())).toBe('D:\\Orca\\data\\orca-home')
+  })
+
+  it('keeps a caller-supplied root that is not the user home', () => {
+    process.env.ORCA_HOME_DIR = 'D:\\Orca\\data\\orca-home'
+    const lockRoot = join(homedir(), 'AppData', 'codex-state-db-backfill-locks', 'abc')
+    expect(orcaHomeDir(lockRoot)).toBe(join(lockRoot, '.orca'))
   })
 
   it('falls back to ~/.orca', () => {

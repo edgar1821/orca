@@ -22,12 +22,19 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
+      - name: Require main when syncing
+        if: inputs.sync_upstream && github.ref != 'refs/heads/main'
+        shell: bash
+        run: |
+          echo "::error::Lanza la Action desde main para traer los cambios de stablyai."
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          # GITHUB_TOKEN cannot push upstream's .github/workflows changes; this PAT can.
-          token: ${{ secrets.PORTABLE_PUSH_TOKEN || github.token }}
+          # Install scripts must not read a token; the push step passes it explicitly.
+          persist-credentials: false
 
       - name: Merge stablyai/orca
         if: inputs.sync_upstream
@@ -38,7 +45,8 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git remote add upstream https://github.com/stablyai/orca.git
           git fetch upstream main
-          if ! git merge upstream/main --no-edit; then
+          # [skip ci] keeps upstream's push-triggered workflows from running on this push.
+          if ! git merge upstream/main --no-edit -m "Merge stablyai/orca [skip ci]"; then
             echo "::error::Conflictos con stablyai: resuélvelos en tu PC con pnpm portable:update."
             exit 1
           fi
@@ -87,16 +95,33 @@ jobs:
       - name: Build portable zip
         run: pnpm build:win:portable
 
+      # Upstream's workflows fail here without stablyai's secrets; keep the files, switch them off.
+      - name: Disable upstream workflows
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node config/scripts/desktop-distribution/windows/disable-upstream-workflows.mjs
+
       # Only after a successful build; the release tag needs the commit on GitHub.
       - name: Push the merge to main
         if: inputs.sync_upstream
         shell: bash
-        run: git push origin HEAD:main
+        env:
+          PUSH_TOKEN: ${{ secrets.PORTABLE_PUSH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$PUSH_TOKEN" ]]; then
+            echo "::error::Falta el secreto PORTABLE_PUSH_TOKEN (ver PORTABLE.md)."
+            exit 1
+          fi
+          git push "https://x-access-token:${PUSH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:main
 
       - name: Publish release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
@@ -106,16 +131,10 @@ jobs:
             --title "Orca Portable ${version}" \
             --notes "Upstream: ${UPSTREAM_SHA:-sin sincronizar}. Fork: $(git rev-parse HEAD)."
 
-      # Upstream's workflows fail here without stablyai's secrets; keep the files, switch them off.
-      - name: Disable upstream workflows
+      # Workflows new in this merge register only after the push.
+      - name: Disable newly merged upstream workflows
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh workflow list --all --json path,state --jq '.[] | select(.state == "active") | .path' |
-            while read -r path; do
-              if [[ "$path" != ".github/workflows/portable-win-release.yml" ]]; then
-                gh workflow disable "$(basename "$path")" || echo "::warning::could not disable $path"
-              fi
-            done
+          GH_REPO: ${{ github.repository }}
+        run: node config/scripts/desktop-distribution/windows/disable-upstream-workflows.mjs
