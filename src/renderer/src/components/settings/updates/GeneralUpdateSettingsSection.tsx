@@ -45,6 +45,8 @@ export function GeneralUpdateSettingsSection({
 
   const [appVersion, setAppVersion] = useState<string | null>(null)
   const [isPortableBuild, setIsPortableBuild] = useState(false)
+  // Set only for portable builds that update from their fork's releases.
+  const [portableTag, setPortableTag] = useState<string | null>(null)
   const installTarget = useAppStore((s) => s.retainedUpdateTarget)
   const [failedRestartTarget, setFailedRestartTarget] = useState<typeof installTarget>(null)
   const showManualRestart =
@@ -72,6 +74,11 @@ export function GeneralUpdateSettingsSection({
     void window.api.updater.isPortable?.().then((portable) => {
       if (!cancelled) {
         setIsPortableBuild(portable)
+      }
+    })
+    void window.api.updater.getPortableBuild?.().then((build) => {
+      if (!cancelled) {
+        setPortableTag(build?.tag ?? null)
       }
     })
     return () => {
@@ -122,13 +129,19 @@ export function GeneralUpdateSettingsSection({
               version: appVersion ?? '…'
             })}
           </span>
-          {isPortableBuild ? (
+          {portableTag ? (
+            <span className="text-sm text-muted-foreground">
+              {t('settings.general.about.portableTag', 'Portable build {{tag}}', {
+                tag: portableTag
+              })}
+            </span>
+          ) : isPortableBuild ? (
             <span className="text-sm text-muted-foreground">
               {t('settings.general.about.portableBuild', 'Portable build — updates by rebuilding')}
             </span>
           ) : null}
           <Button
-            hidden={isPortableBuild}
+            hidden={isPortableBuild && !portableTag}
             variant="outline"
             size="sm"
             // Modifier clicks are one-off update actions, not saved toggles.
@@ -355,8 +368,8 @@ export function GeneralUpdateSettingsSection({
         </p>
       </SearchableSetting>
       {isWebClientLocation() ? null : <AutomaticUpdatesSetting />}
-      <UpdateDelaySetting />
-      {channelSwitcherRevealed ? <ReleaseChannelSection /> : null}
+      {isPortableBuild ? null : <UpdateDelaySetting />}
+      {channelSwitcherRevealed && !isPortableBuild ? <ReleaseChannelSection /> : null}
       <GeneralRemoteServerUpdates />
       {children}
     </SettingsGroup>

@@ -1085,6 +1085,7 @@
       },
       "about": {
         "portableBuild": "Versión portable — se actualiza recompilando",
+        "portableTag": "Versión portable {{tag}}",
         "title": "Acerca de",
         "version": "Orca {{version}}"
       },

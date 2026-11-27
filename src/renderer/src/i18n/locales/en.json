@@ -1539,6 +1539,7 @@
       },
       "about": {
         "portableBuild": "Portable build — updates by rebuilding",
+        "portableTag": "Portable build {{tag}}",
         "title": "About",
         "version": "Orca {{version}}"
       },
