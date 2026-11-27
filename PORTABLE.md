@@ -20,12 +20,44 @@ comporta como el Orca normal.
 
 1. En GitHub: **Actions → Orca Portable → Run workflow**. Deja marcado "Traer los cambios de
    stablyai/orca" para incluir lo último de stablyai.
-2. Cuando termine (30–60 min), baja `Orca-Portable-<versión>-win-x64.zip` desde **Releases**.
-3. En la PC: con Orca cerrado, extrae el zip y copia el contenido de `Orca-Portable\` encima de tu
-   carpeta de Orca (o en una carpeta nueva la primera vez). El zip nunca trae `data\`, así que esa PC
-   conserva su configuración.
-4. La primera vez Windows SmartScreen dice "Windows protegió tu PC" porque el `.exe` no está firmado:
-   **Más información → Ejecutar de todas formas**.
+2. Cuando termine (10–60 min), la versión nueva aparece en **Releases** como
+   `Orca-Portable-<versión>-win-x64.zip`. Ojo: el "Source code (zip)" de esa página es el código
+   fuente, no la aplicación.
+3. En cada PC, instálala o actualízala con el comando de abajo.
+
+### Instalar o actualizar en una PC (recomendado)
+
+Con Orca cerrado, pega esto en PowerShell. No necesita `gh`, git ni permisos de administrador:
+
+```powershell
+$destino = 'C:\'   # se crea C:\Orca-Portable
+$r = Invoke-RestMethod https://api.github.com/repos/edgar1821/orca/releases/latest
+$url = ($r.assets | Where-Object name -like 'Orca-Portable-*-win-x64.zip').browser_download_url
+curl.exe -L --fail -o "$env:TEMP\orca-portable.zip" $url
+tar.exe -x -f "$env:TEMP\orca-portable.zip" -C $destino
+Remove-Item "$env:TEMP\orca-portable.zip"
+Write-Host "Listo: $($r.tag_name) en $destino`Orca-Portable"
+```
+
+- Baja la última versión de los Releases y la extrae en `C:\Orca-Portable`. Después abre
+  `C:\Orca-Portable\Orca.exe`.
+- Para actualizar, vuelve a correrlo: reemplaza el programa y no toca `data\`, así que esa PC
+  conserva su configuración.
+- `curl.exe` y `tar.exe` vienen con Windows 10 y 11 y no marcan los archivos como "descargados de
+  internet", así que **no aparece el aviso azul de SmartScreen**.
+- Si la PC no deja crear carpetas en `C:\`, usa `$destino = $env:LOCALAPPDATA`, siempre que tu usuario
+  de Windows no tenga espacios ni acentos (ver "Dónde ejecutarla").
+
+### Si lo bajas con el navegador
+
+El navegador marca el zip como "descargado de internet" y al abrir `Orca.exe` Windows SmartScreen dice
+"Windows protegió su PC", porque el `.exe` no está firmado. Para evitarlo, antes de extraer: clic
+derecho en el zip → **Propiedades** → pestaña **General** → marca **Desbloquear** → **Aceptar**. Si ya
+lo extrajiste, en PowerShell: `Get-ChildItem "C:\Orca-Portable" -Recurse | Unblock-File`. O, una sola
+vez por versión: **Más información → Ejecutar de todas formas**.
+
+En PCs administradas por una empresa con listas blancas de aplicaciones (AppLocker, WDAC, Smart App
+Control), ningún exe sin aprobar puede ejecutarse: hay que pedirle a TI que lo autorice.
 
 Si stablyai cambió algo que choca con los cambios de este fork, la Action falla con "Conflictos con
 stablyai" y `main` no se toca: resuélvelo en tu PC con `pnpm portable:update`.
