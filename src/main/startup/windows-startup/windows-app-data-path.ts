@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { win32 } from 'node:path'
+import { detectPortableLayout, type PortableLayout } from '../../portable/portable-mode'
 
 export type WindowsAppDataPathHost = {
   getPath(name: 'appData'): string
@@ -34,7 +35,8 @@ function readNativeAppDataPath(host: WindowsAppDataPathHost): string | null {
 export function ensureWindowsAppDataPath(
   host: WindowsAppDataPathHost,
   env: NodeJS.ProcessEnv = process.env,
-  platform: NodeJS.Platform = process.platform
+  platform: NodeJS.Platform = process.platform,
+  portable: PortableLayout | null = detectPortableLayout()
 ): void {
   if (platform !== 'win32') {
     return
@@ -47,6 +49,17 @@ export function ensureWindowsAppDataPath(
   }
   // Preserve userData already resolved from an explicit switch.
   if (host.commandLine.hasSwitch('user-data-dir')) {
+    return
+  }
+  if (portable) {
+    try {
+      mkdirSync(portable.dataDir, { recursive: true })
+    } catch {
+      throw new Error(
+        `Portable Orca cannot write its data folder ${portable.dataDir}. Move the Orca folder somewhere you can write to, such as Documents.`
+      )
+    }
+    host.setPath('userData', portable.dataDir)
     return
   }
   // Use Electron's own value while bypassing its unsafe provider.

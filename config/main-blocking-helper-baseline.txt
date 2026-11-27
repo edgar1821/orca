@@ -1032,7 +1032,6 @@
 2 src/main/plugins/panels/plugin-source-transpile-client.ts
 2 src/main/plugins/storage/plugin-secrets-store.ts
 2 src/main/plugins/storage/plugin-storage-store.ts
-1 src/main/portable/portable-mode.ts # one-shot portable.flag probe, cached for the process
 2 src/main/ports/darwin-process-metadata.ts
 1 src/main/ports/linux-socket-owners.ts # Linux socket listing runs in the port-scan worker; the only sync call is the worker client's one existsSync per lazy worker spawn
 8 src/main/ports/local-workspace-platform-port-scanner.ts # Linux socket listing runs in the port-scan worker; the only sync call is the worker client's one existsSync per lazy worker spawn
@@ -1393,6 +1392,7 @@
 13 src/main/startup/windows-install-permissions/windows-install-dir-acl-recovery.ts
 4 src/main/startup/windows-install-permissions/windows-install-dir-package-acl-grant.ts
 5 src/main/startup/windows-install-permissions/windows-install-dir-package-acl-repair.ts
+1 src/main/startup/windows-startup/windows-app-data-path.ts # one-shot portable.flag probe before userData resolves
 1 src/main/startup/windows-startup/windows-isolated-spawner.ts
 2 src/main/startup/windows-startup/windows-renderer-runtime-files.ts
 1 src/main/startup/windows-startup/windows-std-handle-inheritance.ts

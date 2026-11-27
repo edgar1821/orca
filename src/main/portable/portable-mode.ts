@@ -23,18 +23,21 @@ export function resolvePortableLayout(input: {
   return { rootDir, dataDir, orcaHomeDir: win32.join(dataDir, 'orca-home') }
 }
 
-let cachedLayout: PortableLayout | null | undefined
+let detectedLayout: PortableLayout | null = null
+
+/** Probes once at startup so later readers never touch the disk. */
+export function detectPortableLayout(): PortableLayout | null {
+  detectedLayout = resolvePortableLayout({
+    platform: process.platform,
+    isPackaged: Boolean(app?.isPackaged),
+    execPath: process.execPath,
+    fileExists: existsSync
+  })
+  return detectedLayout
+}
 
 export function getPortableLayout(): PortableLayout | null {
-  if (cachedLayout === undefined) {
-    cachedLayout = resolvePortableLayout({
-      platform: process.platform,
-      isPackaged: Boolean(app?.isPackaged),
-      execPath: process.execPath,
-      fileExists: existsSync
-    })
-  }
-  return cachedLayout
+  return detectedLayout
 }
 
 export function isPortableMode(): boolean {

@@ -501,7 +501,7 @@
 1 src/main/startup/windows-install-permissions/windows-install-dir-acl-probe.ts
 1 src/main/startup/windows-install-permissions/windows-install-dir-package-acl-grant.ts
 4 src/main/startup/windows-install-permissions/windows-install-dir-package-acl-repair.ts
-1 src/main/startup/windows-startup/windows-app-data-path.ts
+2 src/main/startup/windows-startup/windows-app-data-path.ts
 3 src/main/startup/windows-startup/windows-renderer-runtime-files.ts
 3 src/main/startup/windows-startup/windows-user-data-acl.ts
 2 src/main/stats/stats-file-loader.ts
