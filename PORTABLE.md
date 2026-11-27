@@ -9,16 +9,33 @@ Si existe `portable.flag` junto a `Orca.exe`, Orca:
 
 - guarda todo su perfil en `.\data\` (en vez de `%APPDATA%\Orca`) y lo que normalmente va a
   `C:\Users\<tú>\.orca` en `.\data\orca-home\`;
-- no busca, no descarga y no avisa de actualizaciones (Configuración → Acerca de muestra
-  "Versión portable — se actualiza recompilando");
+- no usa las actualizaciones de stablyai: se actualiza solo desde los Releases de este fork (ver
+  "Actualizaciones automáticas"). Una copia compilada en tu PC, sin `portable-build.json`, no se
+  actualiza sola y Configuración → Acerca de muestra "Versión portable — se actualiza recompilando";
 - no registra el protocolo `orca://` en Windows ni ofrece instalar el comando `orca` en el PATH.
 
 El comando `orca` funciona dentro de las terminales de Orca. Sin `portable.flag`, el mismo programa se
 comporta como el Orca normal.
 
+## Actualizaciones automáticas
+
+- **Los lunes a las 06:00 (hora de Perú)** la Action **Orca Portable** corre sola: trae lo que
+  stablyai publicó en la semana, compila y publica **una** versión nueva. Si desde el último Release no
+  cambió nada (ni stablyai ni tus commits), no publica nada.
+- **Cada PC** con Orca abierto revisa los Releases de este fork al abrir (al minuto) y cada 6 horas.
+  Si hay una versión nueva la descarga en segundo plano, comprueba su SHA-256 y muestra la tarjeta
+  **"Actualización lista · Reiniciar"**. Nunca reinicia sola: solo cuando haces clic.
+- Al reiniciar, Orca se cierra, un script reemplaza los archivos del programa (nunca `data\`) y la
+  vuelve a abrir. Si algo de la carpeta sigue abierto (por ejemplo el comando `orca` en una terminal),
+  no copia nada, vuelve a abrir la versión anterior y dice qué cerrar: ciérralo y pulsa reiniciar de
+  nuevo.
+- Un rebuild del mismo código (lanzar la Action a mano sin cambios) no se ofrece como actualización.
+- Si "Actualizaciones automáticas" está apagado en Configuración, la tarjeta ofrece "Descargar" en vez
+  de bajarla sola. Configuración → Acerca de muestra "Versión portable portable-<versión>-<build>".
+
 ## Descargar la versión portable desde GitHub
 
-1. En GitHub: **Actions → Orca Portable → Run workflow**. Deja marcado "Traer los cambios de
+1. En GitHub: **Actions → Orca Portable → Run workflow** (para no esperar al lunes). Deja marcado "Traer los cambios de
    stablyai/orca" para incluir lo último de stablyai.
 2. Cuando termine (10–60 min), la versión nueva aparece en **Releases** como
    `Orca-Portable-<versión>-win-x64.zip`. Ojo: el "Source code (zip)" de esa página es el código
@@ -125,8 +142,3 @@ Windows de esa PC, así que en cada PC se inicia sesión una vez.
   queda en `%LOCALAPPDATA%\Orca\daemon-host-profiles\`. Es lo que permite pegar una versión nueva
   encima de la carpeta sin el error de "archivo en uso".
 - **Archivos temporales** del sistema (`%TEMP%`).
-
-## Fase 2 (pendiente)
-
-Actualizador propio: Orca portable consulta los Releases de este fork, baja el zip en segundo plano y
-ofrece "Actualizar y reiniciar"; solo reinicia cuando lo aceptas.

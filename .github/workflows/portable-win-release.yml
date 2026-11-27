@@ -7,6 +7,9 @@ on:
         description: Traer los cambios de stablyai/orca antes de compilar
         type: boolean
         default: true
+  # Mondays 06:00 in Peru (UTC-5): at most one portable update a week.
+  schedule:
+    - cron: '0 11 * * 1'
 
 permissions:
   contents: write
@@ -16,6 +19,9 @@ concurrency:
   group: portable-win-release
   cancel-in-progress: false
 
+env:
+  SYNC: ${{ github.event_name == 'schedule' || inputs.sync_upstream }}
+
 jobs:
   portable:
     if: github.repository != 'stablyai/orca'
@@ -23,7 +29,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Require main when syncing
-        if: inputs.sync_upstream && github.ref != 'refs/heads/main'
+        if: env.SYNC == 'true' && github.ref != 'refs/heads/main'
         shell: bash
         run: |
           echo "::error::Lanza la Action desde main para traer los cambios de stablyai."
@@ -37,7 +43,7 @@ jobs:
           persist-credentials: false
 
       - name: Merge stablyai/orca
-        if: inputs.sync_upstream
+        if: env.SYNC == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -52,12 +58,29 @@ jobs:
           fi
           echo "UPSTREAM_SHA=$(git rev-parse upstream/main)" >> "$GITHUB_ENV"
 
+      # A weekly run with nothing new since the last release publishes nothing.
+      - name: Skip unchanged weekly build
+        if: github.event_name == 'schedule'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          last="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+          if [[ -n "$last" ]] && [[ "$(git rev-parse "$last^{commit}" 2>/dev/null || true)" == "$(git rev-parse HEAD)" ]]; then
+            echo "Nothing changed since $last; skipping this week's build."
+            echo "SKIP=true" >> "$GITHUB_ENV"
+          fi
+
       - name: Setup pnpm
+        if: env.SKIP != 'true'
         uses: pnpm/setup@v2
         with:
           install: false
 
       - name: Setup Node.js
+        if: env.SKIP != 'true'
         uses: actions/setup-node@v6
         with:
           node-version-file: package.json
@@ -68,11 +91,13 @@ jobs:
             mobile/pnpm-lock.yaml
 
       - name: Resolve electron-builder download versions
+        if: env.SKIP != 'true'
         id: eb-versions
         shell: bash
         run: node -p "const d = require('./package.json').devDependencies; 'versions=electron' + d.electron + '-builder' + d['electron-builder']" >> "$GITHUB_OUTPUT"
 
       - name: Cache electron-builder downloads
+        if: env.SKIP != 'true'
         uses: actions/cache@v5
         with:
           path: |
@@ -83,6 +108,7 @@ jobs:
             electron-builder-win-
 
       - name: Install dependencies
+        if: env.SKIP != 'true'
         uses: nick-fields/retry@v4
         with:
           timeout_minutes: 10
@@ -90,13 +116,31 @@ jobs:
           retry_wait_seconds: 30
           command: pnpm install --frozen-lockfile
 
-      - uses: ./.github/actions/install-mobile-dependencies
+      - if: env.SKIP != 'true'
+        uses: ./.github/actions/install-mobile-dependencies
+
+      # portable-build.json in the zip is how each PC knows which build it runs.
+      - name: Stamp build identity
+        if: env.SKIP != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          {
+            echo "PORTABLE_BUILD_TAG=portable-${version}-${{ github.run_number }}"
+            echo "PORTABLE_BUILD_NUMBER=${{ github.run_number }}"
+            echo "PORTABLE_BUILD_REPOSITORY=${{ github.repository }}"
+            echo "PORTABLE_BUILD_COMMIT=$(git rev-parse HEAD)"
+            echo "PORTABLE_VERSION=${version}"
+          } >> "$GITHUB_ENV"
 
       - name: Build portable zip
+        if: env.SKIP != 'true'
         run: pnpm build:win:portable
 
       # Upstream's workflows fail here without stablyai's secrets; keep the files, switch them off.
       - name: Disable upstream workflows
+        if: env.SKIP != 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -105,7 +149,7 @@ jobs:
 
       # Only after a successful build; the release tag needs the commit on GitHub.
       - name: Push the merge to main
-        if: inputs.sync_upstream
+        if: env.SYNC == 'true' && env.SKIP != 'true'
         shell: bash
         env:
           PUSH_TOKEN: ${{ secrets.PORTABLE_PUSH_TOKEN }}
@@ -118,21 +162,21 @@ jobs:
           git push "https://x-access-token:${PUSH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:main
 
       - name: Publish release
+        if: env.SKIP != 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          version="$(node -p "require('./package.json').version")"
-          tag="portable-${version}-${{ github.run_number }}"
-          gh release create "$tag" dist/Orca-Portable-*-win-x64.zip \
-            --target "$(git rev-parse HEAD)" \
-            --title "Orca Portable ${version}" \
-            --notes "Upstream: ${UPSTREAM_SHA:-sin sincronizar}. Fork: $(git rev-parse HEAD)."
+          gh release create "$PORTABLE_BUILD_TAG" dist/Orca-Portable-*-win-x64.zip \
+            --target "$PORTABLE_BUILD_COMMIT" \
+            --title "Orca Portable ${PORTABLE_VERSION} (build ${PORTABLE_BUILD_NUMBER})" \
+            --notes "Upstream: ${UPSTREAM_SHA:-sin sincronizar}. Fork: ${PORTABLE_BUILD_COMMIT}."
 
       # Workflows new in this merge register only after the push.
       - name: Disable newly merged upstream workflows
+        if: env.SKIP != 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

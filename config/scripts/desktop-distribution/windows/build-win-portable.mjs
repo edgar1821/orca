@@ -45,6 +45,18 @@ writeFileSync(
   'Orca keeps its data in .\\data next to Orca.exe while this file exists.\r\n'
 )
 
+// Only release builds get an identity; without it the app never self-updates.
+const identity = {
+  repository: process.env.PORTABLE_BUILD_REPOSITORY,
+  tag: process.env.PORTABLE_BUILD_TAG,
+  build: Number(process.env.PORTABLE_BUILD_NUMBER),
+  commit: process.env.PORTABLE_BUILD_COMMIT
+}
+if (identity.repository && identity.tag && identity.build > 0 && identity.commit) {
+  writeFileSync(join(portableDir, 'portable-build.json'), `${JSON.stringify(identity, null, 2)}\n`)
+  console.log(`Portable build identity: ${identity.tag} (${identity.commit})`)
+}
+
 const zipPath = join(dist, `${PORTABLE_FOLDER}-${version}-win-x64.zip`)
 rmSync(zipPath, { force: true })
 // Windows 10+ ships bsdtar, which writes zip archives with -a.
