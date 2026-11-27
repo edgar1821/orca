@@ -59,6 +59,12 @@ describe('buildPortableInstallScript', () => {
     }
   })
 
+  it('stops the leftover crash reporter, which outlives Orca and would block every install', () => {
+    const stop = script.indexOf('--type=crashpad-handler')
+    expect(stop).toBeGreaterThan(-1)
+    expect(script.slice(stop, script.indexOf('$busy = @()'))).toContain('Stop-Process')
+  })
+
   it('ignores programs running from data, which the install never replaces', () => {
     expect(script).toContain("StartsWith('C:\\Herra mientas\\O''rca\\data\\'")
   })

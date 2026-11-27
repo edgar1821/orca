@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -76,6 +76,19 @@ describe('PortableReleaseUpdater', () => {
         version: 'portable-1.4.214-8'
       })
     )
+  })
+
+  it('removes a staging folder the install script could not delete', async () => {
+    const layout = makeLayout()
+    const staging = join(layout.dataDir, 'updates', 'staging', 'Orca-Portable')
+    mkdirSync(staging, { recursive: true })
+    writeFileSync(join(staging, 'Orca.exe'), 'leftover')
+    serveRelease(0)
+    const updater = await PortableReleaseUpdater.create(layout)
+    updater!.start({ getMainWindow: () => null, getAutomaticUpdates: () => false })
+    updater!.check(true)
+    await vi.waitFor(() => expect(updater!.getStatus().state).toBe('available'))
+    expect(existsSync(join(layout.dataDir, 'updates', 'staging'))).toBe(false)
   })
 
   it('reports a failed install against the version it tried to install', async () => {

@@ -197,11 +197,13 @@ export class PortableReleaseUpdater {
   private async removeStaleDownloads(offer: PortableReleaseOffer | null): Promise<void> {
     const keep = offer ? `${offer.tag}.zip` : null
     const entries = await readdir(this.updatesDir).catch((): string[] => [])
-    await Promise.all(
-      entries
+    await Promise.all([
+      ...entries
         .filter((name) => name !== keep && (name.endsWith('.zip') || name.endsWith('.partial')))
-        .map((name) => rm(join(this.updatesDir, name), { force: true }))
-    )
+        .map((name) => rm(join(this.updatesDir, name), { force: true })),
+      // The install script skips staging cleanup when antivirus still holds the files.
+      rm(join(this.updatesDir, 'staging'), { recursive: true, force: true }).catch(() => {})
+    ])
   }
 
   private sendDownloaded(offer: PortableReleaseOffer): void {

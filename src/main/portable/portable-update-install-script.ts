@@ -37,6 +37,8 @@ export function buildPortableInstallScript(plan: PortableInstallPlan): string {
   const body = [
     // Still running after 10 min means the quit was cancelled: leave everything as it is.
     `try { Wait-Process -Id ${plan.mainPid} -Timeout 600 -ErrorAction Stop } catch { if (Get-Process -Id ${plan.mainPid} -ErrorAction SilentlyContinue) { exit 0 } }`,
+    // Chromium's crash reporter stays alive for the terminal daemon; it is safe to stop and restarts with Orca.
+    `Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith(${rootPrefix}, [System.StringComparison]::OrdinalIgnoreCase) -and $_.CommandLine -like '*--type=crashpad-handler*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
     '$busy = @()',
     `for ($i = 0; $i -lt 60; $i++) { $busy = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith(${rootPrefix}, [System.StringComparison]::OrdinalIgnoreCase) -and -not $_.ExecutablePath.StartsWith(${dataPrefix}, [System.StringComparison]::OrdinalIgnoreCase) }); if ($busy.Count -eq 0) { break }; Start-Sleep -Seconds 2 }`,
     "if ($busy.Count -gt 0) { Fail ('Close these programs and try again: ' + (($busy | Select-Object -ExpandProperty Name -Unique) -join ', ')) }",
