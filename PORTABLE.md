@@ -44,26 +44,26 @@ comporta como el Orca normal.
 
 ### Instalar o actualizar en una PC (recomendado)
 
-Con Orca cerrado, pega esto en PowerShell. No necesita `gh`, git ni permisos de administrador:
+Enlace fijo a la última versión:
+`https://github.com/edgar1821/orca/releases/latest/download/Orca-Portable-win-x64.zip`
 
-```powershell
-$destino = 'C:\'   # se crea C:\Orca-Portable
-$r = Invoke-RestMethod https://api.github.com/repos/edgar1821/orca/releases/latest
-$url = ($r.assets | Where-Object name -like 'Orca-Portable-*-win-x64.zip').browser_download_url
-curl.exe -L --fail -o "$env:TEMP\orca-portable.zip" $url
-tar.exe -x -f "$env:TEMP\orca-portable.zip" -C $destino
-Remove-Item "$env:TEMP\orca-portable.zip"
-Write-Host "Listo: $($r.tag_name) en $destino`Orca-Portable"
+Con Orca cerrado, en una terminal (cmd o PowerShell; no necesita `gh`, git ni permisos de
+administrador):
+
+```bat
+curl.exe -L -o orca.zip https://github.com/edgar1821/orca/releases/latest/download/Orca-Portable-win-x64.zip
+tar.exe -xf orca.zip -C C:\
 ```
 
-- Baja la última versión de los Releases y la extrae en `C:\Orca-Portable`. Después abre
-  `C:\Orca-Portable\Orca.exe`.
-- Para actualizar, vuelve a correrlo: reemplaza el programa y no toca `data\`, así que esa PC
-  conserva su configuración.
+- Crea `C:\Orca-Portable`. Después abre `C:\Orca-Portable\Orca.exe`. Puedes borrar `orca.zip`.
+- Si ya existía, reemplaza el programa y no toca `data\`, así que esa PC conserva su configuración.
+  (Con el actualizador de la app esto solo hace falta la primera vez.)
 - `curl.exe` y `tar.exe` vienen con Windows 10 y 11 y no marcan los archivos como "descargados de
-  internet", así que **no aparece el aviso azul de SmartScreen**.
-- Si la PC no deja crear carpetas en `C:\`, usa `$destino = $env:LOCALAPPDATA`, siempre que tu usuario
-  de Windows no tenga espacios ni acentos (ver "Dónde ejecutarla").
+  internet", así que **no aparece el aviso azul de SmartScreen**. En PowerShell escribe `curl.exe`,
+  no `curl` (que ahí es otro comando).
+- Si la PC no deja crear carpetas en `C:\`, usa `-C %LOCALAPPDATA%` (cmd) o `-C $env:LOCALAPPDATA`
+  (PowerShell), siempre que tu usuario de Windows no tenga espacios ni acentos (ver "Dónde
+  ejecutarla").
 
 ### Si lo bajas con el navegador
 

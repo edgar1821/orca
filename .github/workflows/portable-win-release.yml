@@ -172,7 +172,10 @@ jobs:
           # PCs only follow releases/latest, which skips prereleases: builds off main never reach them.
           prerelease=()
           if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then prerelease=(--prerelease); fi
-          gh release create "$PORTABLE_BUILD_TAG" dist/Orca-Portable-*-win-x64.zip "${prerelease[@]}" \
+          versioned="$(ls dist/Orca-Portable-*-win-x64.zip)"
+          # Fixed name for the short releases/latest/download link; the app only reads the versioned one.
+          cp "$versioned" dist/Orca-Portable-win-x64.zip
+          gh release create "$PORTABLE_BUILD_TAG" "$versioned" dist/Orca-Portable-win-x64.zip "${prerelease[@]}" \
             --target "$PORTABLE_BUILD_COMMIT" \
             --title "Orca Portable ${PORTABLE_VERSION} (build ${PORTABLE_BUILD_NUMBER})" \
             --notes "Upstream: ${UPSTREAM_SHA:-sin sincronizar}. Fork: ${PORTABLE_BUILD_COMMIT}."
