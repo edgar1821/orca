@@ -1,3 +1,34 @@
+> [!IMPORTANT]
+> **Orca Portable para Windows** — fork no oficial de [stablyai/orca](https://github.com/stablyai/orca), solo para Windows 10/11 x64.
+> Una carpeta con `Orca.exe` que se ejecuta sin instalador ni permisos de administrador, guarda todo en su propia carpeta (`data\`) y se actualiza sola desde los [Releases de este repo](https://github.com/edgar1821/orca/releases) como máximo una vez por semana.
+> No está afiliado a stablyai. Para el Orca oficial (macOS, Linux o Windows con instalador) usa [orca.dev](https://orca.dev/download).
+>
+> _Unofficial Windows-only portable build of Orca. Not affiliated with stablyai._
+
+### Descargar Orca Portable
+
+Con Orca cerrado, pega esto en PowerShell (no necesita `git`, `gh` ni permisos de administrador). Lo
+instala en `C:\Orca-Portable`; si ya existe, lo actualiza sin tocar tus datos:
+
+```powershell
+$destino = 'C:\'   # se crea C:\Orca-Portable
+$r = Invoke-RestMethod https://api.github.com/repos/edgar1821/orca/releases/latest
+$url = ($r.assets | Where-Object name -like 'Orca-Portable-*-win-x64.zip').browser_download_url
+curl.exe -L --fail -o "$env:TEMP\orca-portable.zip" $url
+tar.exe -x -f "$env:TEMP\orca-portable.zip" -C $destino
+Remove-Item "$env:TEMP\orca-portable.zip"
+Write-Host "Listo: $($r.tag_name) en $destino`Orca-Portable"
+```
+
+Después abre `C:\Orca-Portable\Orca.exe`. También puedes bajar `Orca-Portable-<versión>-win-x64.zip`
+desde [Releases](https://github.com/edgar1821/orca/releases/latest) con el navegador (no el
+"Source code"); en ese caso lee
+[PORTABLE.md → Si lo bajas con el navegador](PORTABLE.md#si-lo-bajas-con-el-navegador) para evitar el
+aviso de SmartScreen. Todo lo demás (actualizaciones, limitaciones, cómo se compila) está en
+[PORTABLE.md](PORTABLE.md).
+
+---
+
 <h1 align="center">
   <a href="https://orca.dev"><img src="resources/build/icon.png" alt="Orca" width="64" valign="middle" /></a> Orca
 </h1>
